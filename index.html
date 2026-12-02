@@ -47,6 +47,14 @@ h1 span{color:var(--red)}
 .help:hover{border-color:#56635c}
 #how{scroll-margin-top:16px}
 .ad[hidden]{display:none}
+dialog#intro{max-width:min(520px,calc(100vw - 24px));width:100%;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #000c}
+dialog#intro::backdrop{background:#000b}
+.intro{padding:20px 20px 16px;display:grid;gap:12px}
+.intro h2{font:900 34px/1 'Big Shoulders Display',sans-serif;margin:0}
+.intro ol{margin:0;padding-left:1.3em;display:grid;gap:8px;color:#d6cfbf}
+.intro ol b{color:var(--ink)}
+.linkbtn{background:none;border:0;color:var(--sisal);text-decoration:underline;min-height:40px;font-weight:600}
+@media(max-height:700px){.intro ol{gap:4px;font-size:15px}.intro{padding:16px}}
 .join{display:grid;gap:6px;margin:0 0 12px;padding:12px 14px;border:1px solid #234a33;background:#14231b;border-radius:12px}
 .join small{color:var(--mute)}.join .err{color:#ff8a92}
 .joinrow{display:flex;gap:8px}
@@ -151,6 +159,21 @@ footer a{color:var(--sisal)}
 </style>
 </head>
 <body>
+<dialog id="intro" aria-labelledby="introh">
+  <form method="dialog" class="intro">
+    <h2 id="introh">How to play</h2>
+    <ol>
+      <li><b>Five checkouts a day.</b> Everyone gets the same five, from an easy two-darter to a big finish. New ones every midnight.</li>
+      <li><b>20 seconds each.</b> The last dart must land in a double. The bull counts as one.</li>
+      <li><b>Throw on the board.</b> Press a segment, slide to the right one and let go. Prefer buttons? Switch to the keypad.</li>
+      <li><b>Score up to 100.</b> 10 for any checkout, +5 for the fewest darts, +5 for the pro route. A bust costs 2.</li>
+      <li><b>Spot the bogey.</b> Some days the last number can't be checked out. Press No checkout for the full 20.</li>
+      <li><b>Ally Pally bonus</b> from 12 December: a real checkout from last night at the World Championship. Hit it dart for dart and climb the leaderboard.</li>
+    </ol>
+    <button class="big red" value="ok" autofocus>Game on</button>
+    <button class="linkbtn" value="rules" type="submit">Full rules and scoring</button>
+  </form>
+</dialog>
 <div class="wrap">
 <header>
   <h1>Checkout <span>of the Day</span></h1>
@@ -515,7 +538,14 @@ function next(){
   st.round++;startRound();
 }
 // ---------- events ----------
-$('help').addEventListener('click',()=>{const d=$('how');d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
+const goRules=()=>{const d=$('how');d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})};
+const dlg=$('intro');
+const openIntro=()=>{try{dlg.showModal()}catch(e){goRules()}};
+$('help').addEventListener('click',()=>{if(st.phase!=='play')openIntro();else goRules()});
+dlg.addEventListener('close',()=>{try{localStorage.setItem('cotd-seen','1')}catch(e){}if(dlg.returnValue==='rules')goRules()});
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+let seen=null;try{seen=localStorage.getItem('cotd-seen')}catch(e){seen='1'}
+if(!seen)setTimeout(openIntro,300);
 $('tab-main').addEventListener('click',()=>switchMode('main'));
 $('tab-ally').addEventListener('click',()=>switchMode('ally'));
 $('tab-prac').addEventListener('click',()=>switchMode('prac'));

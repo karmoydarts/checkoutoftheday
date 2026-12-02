@@ -154,7 +154,7 @@ footer a{color:var(--sisal)}
       <li>Any checkout scores <b>10</b>. Fewest possible darts <b>+5</b>. The pro route <b>+5</b>. Order of the scoring darts doesn't matter.</li>
       <li>Bust or run out of darts and you go again on the same number, <b>−2</b> each time.</li>
       <li>Some days the last number has no three-dart checkout. Spot it and press <b>No checkout</b> for the full 20.</li>
-      <li>During the World Championship the <b>Ally Pally</b> tab has a bonus game: one real checkout from last night's matches, playable on its own. Match the route the player actually took for 10 points, plus 1 point for every second left on the clock. Those points build up in your own World Championship table, so come back every day.</li>
+      <li>During the World Championship the <b>Ally Pally</b> tab has a bonus game: one real checkout from last night's matches, playable on its own. Match the player's route dart for dart, in the same order, for 10 points (5 if the order is different), plus 1 point for every second left on the clock. Those points build up in your own World Championship table, so come back every day.</li>
       <li>The <b>Practice</b> tab gives you endless random checkouts. It doesn't count towards anything, apart from your best session.</li>
       <li>Max 100 points. Time only breaks ties. 🎯 pro route · 🟩 fewest darts · 🟨 checked out · 🟥 revealed or out of time.</li>
     </ul>
@@ -311,7 +311,7 @@ function renderPracReady(){
 }
 function renderBetween(){
   const i=st.round,s=i===6?st.target:i<5?T[i]:BON.score,best=i===5?BON.route.split(' ').map(parse):suggest(s),c=st.res[i],b=st.brk||[];
-  const head=c==='t'?"Time's up":c==='r'?'Revealed':i===5?(c==='p'?'Spot on':'Different route'):!best?'Well spotted':c==='p'?'Textbook finish':'Checked out';
+  const head=c==='t'?"Time's up":c==='r'?'Revealed':i===5?(c==='p'?'Spot on':c==='g'?'Wrong order':'Different route'):!best?'Well spotted':c==='p'?'Textbook finish':'Checked out';
   const alts=proRoutes(s).slice(1).map(r=>r.map(lab).join(' '));
   const mine=st.thrown[i]&&st.thrown[i].length?`You threw ${st.thrown[i].join(' ')}. `:'';
   const txt=i===5?`${mine}${esc(BON.who)} took it out with:`:!best?`${s} is a bogey number. There's no three-dart checkout.`:`${mine}Pro route for ${s}${alts.length?` (also ${alts.join(', ')})`:''}:`;
@@ -339,8 +339,8 @@ function renderAlly(){
   const back=stMain.main?'':'<button class="big" id="tomain" style="margin-top:10px;background:#202a25;color:var(--ink)">Play the daily five</button>';
   if(!BON){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">One real checkout from last night's World Championship matches, every day from 11 December to 3 January. No bonus today.</p>${vmTable()}${back}</div>`;return}
   const tag=BON.sample?'<small style="color:var(--mute);display:block;margin:-6px 0 12px">Sample entry for testing.</small>':'';
-  if(st.phase==='ready'){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">${esc(BON.who)} hit a big finish ${esc(BON.match)} last night. Hit it the same way: <b>10 points</b> for the route, plus <b>1 for every second left</b> of your 20. The number appears when you press the button.</p>${tag}<button class="big red" id="go">Game on</button><div style="height:12px"></div>${vmTable()}${back}</div>`;return}
-  $('ctl').innerHTML=`<div class="card"><h2>${st.res[5]==='p'?'Spot on':'Bonus done'} <span style="float:right">+${st.pts[5]||0}</span></h2>
+  if(st.phase==='ready'){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">${esc(BON.who)} hit a big finish ${esc(BON.match)} last night. Throw the exact same darts in the same order for <b>10 points</b>, plus <b>1 for every second left</b> of your 20. Right darts in a different order gets 5. The number appears when you press the button.</p>${tag}<button class="big red" id="go">Game on</button><div style="height:12px"></div>${vmTable()}${back}</div>`;return}
+  $('ctl').innerHTML=`<div class="card"><h2>${st.res[5]==='p'?'Spot on':st.res[5]==='g'?'Wrong order':'Bonus done'} <span style="float:right">+${st.pts[5]||0}</span></h2>
    <p style="margin:0 0 4px;color:#d6cfbf">${esc(BON.who)} took out ${BON.score} with:</p><div class="route">${BON.route.split(' ').map(t=>`<span>${esc(t)}</span>`).join('')}</div>
    ${vmTable()}<button class="big red" id="share">Copy result</button><div id="shareout"></div>${back}</div>`;
 }
@@ -396,10 +396,10 @@ function throwDart(d){
   render();
   if(rem===0&&isDbl(d)&&st.round===5){
     const left=Math.max(0,Math.ceil((st.deadline-Date.now())/1000));
-    const hit=key(st.darts)===key(BON.route.split(' ').map(parse));
-    const brk=hit?[[`${BON.who}'s route`,10],[`Speed, ${left}s left`,left]]:[['Checked out, but a different route',0]];
-    setMsg(hit?`Same route as ${BON.who}!`:'Checked out, different route.',hit?'good':'');
-    setTimeout(()=>finishRound(hit?'p':'y',brk),500);return;
+    const rt=BON.route.split(' ').map(parse),exact=st.darts.map(lab).join(' ')===rt.map(lab).join(' '),same=key(st.darts)===key(rt);
+    const brk=exact?[[`${BON.who}'s exact route`,10],[`Speed, ${left}s left`,left]]:same?[['Right darts, different order',5],[`Speed, ${left}s left`,left]]:[['Checked out, but a different route',0]];
+    setMsg(exact?`Exactly like ${BON.who}!`:same?'Right darts, wrong order.':'Checked out, different route.',exact?'good':'');
+    setTimeout(()=>finishRound(exact?'p':same?'g':'y',brk),500);return;
   }
   if(rem===0&&isDbl(d)){
     const s=tgt(),min=st.darts.length===minDarts(s),pro=isPro(st.darts,s);

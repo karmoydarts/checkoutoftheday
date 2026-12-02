@@ -47,6 +47,10 @@ h1 span{color:var(--red)}
 .help:hover{border-color:#56635c}
 #how{scroll-margin-top:16px}
 .ad[hidden]{display:none}
+dialog#lbdlg{max-width:min(460px,calc(100vw - 24px));width:100%;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #000c}
+dialog#lbdlg::backdrop{background:#000b}
+#lbdout{min-height:120px}
+.hbtns{display:flex;gap:8px}
 dialog#codedlg{max-width:min(440px,calc(100vw - 24px));width:100%;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #000c}
 dialog#codedlg::backdrop{background:#000b}
 .code{font:900 44px/1 'Big Shoulders Display',sans-serif;letter-spacing:.06em;text-align:center;padding:14px;border-radius:12px;background:#0a0d0c;border:1px dashed #56635c}
@@ -79,7 +83,7 @@ dialog#intro::backdrop{background:#000b}
 .lbrow.gap{color:var(--mute);padding:0 8px}
 .lbme{margin:4px 0 8px;color:#d6cfbf}
 .muted{color:var(--mute);margin:6px 0}
-@media(max-width:600px){header h1{order:1}.help{order:2;margin-left:auto;padding:0;width:44px;justify-content:center}.help .ht{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.help svg{width:22px;height:22px}.tabs{order:3}.meta{order:4}}
+@media(max-width:600px){header h1{order:1}.hbtns{order:2;margin-left:auto}.hbtns .help{margin-left:0!important}.help{order:2;margin-left:auto;padding:0;width:44px;justify-content:center}.help .ht{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.help svg{width:22px;height:22px}.tabs{order:3}.meta{order:4}}
 .meta{display:flex;gap:18px;align-items:baseline;color:var(--mute);font-weight:600}
 .meta b{font:800 26px/1 "Big Shoulders Display",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start;padding-top:20px}
@@ -214,6 +218,14 @@ main.inp-pad .pad .acts button.po{font-size:18px}
     <button class="linkbtn" value="rules" type="submit">Full rules and scoring</button>
   </form>
 </dialog>
+<dialog id="lbdlg" aria-labelledby="lbdh">
+  <div class="intro">
+    <h2 id="lbdh">Leaderboards</h2>
+    <div class="lbtabs" role="tablist"><button id="lbd-day" role="tab" type="button">Today</button><button id="lbd-week" role="tab" type="button">This week</button><button id="lbd-vm" role="tab" type="button">Worlds</button></div>
+    <div id="lbdout"></div>
+    <button class="big" id="lbdclose" type="button">Close</button>
+  </div>
+</dialog>
 <dialog id="codedlg" aria-labelledby="codeh">
   <form method="dialog" class="intro">
     <h2 id="codeh">Your device code</h2>
@@ -229,7 +241,10 @@ main.inp-pad .pad .acts button.po{font-size:18px}
 <header>
   <h1>Checkout <span>of the Day</span></h1>
   <nav class="tabs" aria-label="Game"><button id="tab-main" aria-selected="true">Daily five</button><button id="tab-ally" aria-selected="false">Ally Pally</button><button id="tab-prac" aria-selected="false">Practice</button></nav>
+  <div class="hbtns">
+  <button id="lbbtn" class="help" type="button" aria-label="Leaderboards"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg><span class="ht">Leaderboards</span></button>
   <button id="help" class="help" type="button" aria-label="How to play"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg><span class="ht">How to play</span></button>
+  </div>
   <div class="meta"><span>Puzzle <b id="pno">#1</b></span><span><span id="scorelbl">Points</span> <b id="score">0</b></span><span>Time <b id="clock">0:00</b></span></div>
 </header>
 <main>
@@ -391,6 +406,7 @@ function render(){
   const A=mode==='ally',P=mode==='prac';
   MAIN.classList.toggle('playing',st.phase==='play');document.body.classList.toggle('playing',st.phase==='play');applyInp();fitMain();
   ['main','ally','prac'].forEach(m=>{const t=$('tab-'+m);t.setAttribute('aria-selected',m===mode);t.disabled=st.phase==='play'});
+  $('lbbtn').disabled=st.phase==='play';
   $('pips').style.display=mode==='main'?'':'none';
   $('pips').innerHTML=T.map((_,i)=>`<div class="pip ${st.res[i]||(i===st.round&&st.phase!=='done'?'now':'')}"></div>`).join('');
   const done=st.phase==='done';
@@ -665,6 +681,21 @@ document.addEventListener('keydown',e=>{
 });
 if(SERVER)rpc('get_ally',{p_day:ymd}).then(r=>{BON=r&&r.score&&ymd>=ALLY_START?r:null;allyLoaded=true;if(mode==='ally'||st.phase==='done')render()}).catch(()=>{allyLoaded=true;if(mode==='ally')render()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='nick')join();if(e.key==='Enter'&&e.target&&e.target.id==='codein')claim()});
+let lbdTab='day';
+const lbdLoad={day:()=>rpc('board_day',{p_day:DAY,p_id:me?.id||null}),week:()=>rpc('board_week',{p_day:DAY,p_id:me?.id||null}),vm:()=>rpc('board_vm',{p_id:me?.id||null})};
+async function lbdShow(t){
+  lbdTab=t;['day','week','vm'].forEach(k=>$('lbd-'+k).setAttribute('aria-selected',k===t));
+  const out=$('lbdout');let b=boards[t];
+  if(!b){out.innerHTML='<p class="muted">Loading…</p>';try{b=boards[t]=await lbdLoad[t]()}catch(e){out.innerHTML='<p class="muted">Not reachable right now.</p>';return}if(lbdTab!==t)return}
+  const label={day:"today's five",week:'this week',vm:'the Worlds'}[t];
+  const meLine=b.me?`<p class="lbme">You're <b>#${b.me.rank}</b> of ${b.total}${t==='day'&&b.me.beat!=null?` · you beat <b>${b.me.beat}%</b>`:''}</p>`:`<p class="lbme">${b.total} player${b.total===1?'':'s'} on ${label}.${me?'':' Finish a game and pick a nickname to join.'}</p>`;
+  out.innerHTML=meLine+`<div class="lb">${rowsHtml(b)}</div>`;
+}
+if(!SERVER)$('lbbtn').hidden=true;
+$('lbbtn').addEventListener('click',()=>{if(st.phase==='play')return;try{$('lbdlg').showModal()}catch(e){}lbdShow(mode==='ally'?'vm':lbdTab)});
+['day','week','vm'].forEach(k=>$('lbd-'+k).addEventListener('click',()=>lbdShow(k)));
+$('lbdclose').addEventListener('click',()=>$('lbdlg').close());
+$('lbdlg').addEventListener('click',e=>{if(e.target===$('lbdlg'))$('lbdlg').close()});
 $('codecopy').addEventListener('click',()=>{const t=$('codeout').textContent;navigator.clipboard?.writeText(t).then(()=>{$('codecopy').textContent='Copied!'},()=>{})});
 $('codedlg').addEventListener('click',e=>{if(e.target===$('codedlg'))$('codedlg').close()});
 {const ua=navigator.userAgent,m=ua.match(/FBAN|FBAV|FB_IAB|Instagram|Twitter|LinkedInApp|Snapchat|TikTok|musical_ly|Line\//i);

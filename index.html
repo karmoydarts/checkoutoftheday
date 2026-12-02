@@ -47,6 +47,22 @@ h1 span{color:var(--red)}
 .help:hover{border-color:#56635c}
 #how{scroll-margin-top:16px}
 .ad[hidden]{display:none}
+.join{display:grid;gap:6px;margin:0 0 12px;padding:12px 14px;border:1px solid #234a33;background:#14231b;border-radius:12px}
+.join small{color:var(--mute)}.join .err{color:#ff8a92}
+.joinrow{display:flex;gap:8px}
+.joinrow input{flex:1;min-width:0;min-height:48px;font:16px Barlow,sans-serif;color:var(--ink);background:#0a0d0c;border:1px solid #3c4842;border-radius:10px;padding:0 12px}
+.joinrow input:focus-visible{outline:3px solid var(--sisal);outline-offset:1px}
+.joinrow .big{width:auto;padding:0 20px}
+.lbtabs{display:flex;gap:4px;margin-bottom:8px}
+.lbtabs button{flex:1;min-height:40px;border-radius:9px;border:1px solid var(--line);background:none;font-weight:700;color:var(--mute)}
+.lbtabs button[aria-selected=true]{background:var(--sisal);color:#111;border-color:var(--sisal)}
+.lb{display:grid;gap:2px}
+.lbrow{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:8px;padding:5px 8px;border-radius:7px;font-variant-numeric:tabular-nums}
+.lbrow span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbrow.me{background:#24352c;font-weight:700}
+.lbrow.gap{color:var(--mute);padding:0 8px}
+.lbme{margin:4px 0 8px;color:#d6cfbf}
+.muted{color:var(--mute);margin:6px 0}
 @media(max-width:600px){header h1{order:1}.help{order:2;margin-left:auto;padding:0;width:44px;justify-content:center}.help .ht{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.help svg{width:22px;height:22px}.tabs{order:3}.meta{order:4}}
 .meta{display:flex;gap:18px;align-items:baseline;color:var(--mute);font-weight:600}
 .meta b{font:800 26px/1 "Big Shoulders Display",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -183,6 +199,9 @@ const R={bi:11,bo:26,ti:88,to:118,di:150,do:183};
 const BOGEY=[159,162,163,165,166,168,169];
 const EPOCH=Date.UTC(2026,11,11); // puzzle #1 = 11 December 2026
 const KEY='cotd-v2';
+// Leaderboards (Supabase). The anon key is public by design; the database only allows the functions in schema.sql.
+const SB_URL='https://cbdytgxynwmcidcewgzf.supabase.co',SB_KEY='sb_publishable_Pt-j-UQSnKqYW8MCCTZ23g_A8XUvver';
+const SERVER=SB_URL.startsWith('https://')&&SB_KEY.length>20;
 const LIMIT=20000;
 // Ally Pally bonus: one real checkout from last night's matches per day (local date). route = the route the player actually hit (required).
 const ALLY={
@@ -225,7 +244,10 @@ function targets(day){
 }
 const T=targets(DAY);
 const ymd=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-const BON=ALLY[ymd]||null;
+let BON=SERVER?null:(ALLY[ymd]||null),allyLoaded=!SERVER;
+let me=null;try{me=JSON.parse(localStorage.getItem('cotd-me'))}catch(e){}
+let pend=false,lbTab='day',boards={};
+async function rpc(fn,args){const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw new Error(fn+' '+r.status);return r.json()}
 // ---------- storage ----------
 let store={days:{}};
 try{store=JSON.parse(localStorage.getItem(KEY))||store}catch(e){}
@@ -351,14 +373,21 @@ function vmTable(){
    <div class="res">${rows.slice().reverse().map(r=>`<div><span>${r.date.slice(8)}.${r.date.slice(5,7)} · ${esc(r.who)} · ${r.score}</span><b>${ICON[r.res]} ${r.pts}</b></div>`).join('')}</div>
    <small>Miss a day and it scores 0. The bonus only counts on the day.</small></div>`;
 }
+function joinForm(why){return`<div class="join"><label for="nick"><b>Pick a nickname</b> ${why}</label><div class="joinrow"><input id="nick" maxlength="16" autocomplete="nickname" placeholder="e.g. Double Top Dave"><button id="join" class="big red" type="button">Join</button></div><small id="joinerr" class="err"></small><small>Shown publicly on the leaderboards. No email or password needed.</small></div>`}
+function rowsHtml(b,extra){const top=b.top||[];let h=top.map(r=>`<div class="lbrow${r.me?' me':''}"><span>#${r.rank}</span><span>${esc(r.nick)}</span><b>${r.points}${extra?extra(r):''}</b></div>`).join('');if(b.me&&!top.some(r=>r.me))h+=`<div class="lbrow gap"><span>…</span></div><div class="lbrow me"><span>#${b.me.rank}</span><span>${esc(me?.nick||'You')}</span><b>${b.me.points}</b></div>`;return h||'<p class="muted">No scores yet. Be the first.</p>'}
+function vmBoardHtml(){const b=boards.vm;if(!SERVER)return'';if(!b)return'<div class="vm"><b>World Championship leaderboard</b><p class="muted">Loading…</p></div>';if(b.err)return'<div class="vm"><b>World Championship leaderboard</b><p class="muted">Not reachable right now.</p></div>';return`<div class="vm"><div class="vmhead"><b>World Championship leaderboard</b><span>${b.total} player${b.total===1?'':'s'}</span></div>${b.me?`<p class="lbme">You're <b>#${b.me.rank}</b> with <b>${b.me.points}</b> pts from ${b.me.played} day${b.me.played===1?'':'s'}</p>`:''}<div class="lb">${rowsHtml(b)}</div></div>`}
+function loadVm(){if(!SERVER)return;rpc('board_vm',{p_id:me?.id||null}).then(b=>{boards.vm=b;if(mode==='ally'&&st.phase!=='play'&&st.phase!=='between')render()}).catch(()=>{boards.vm={err:1};if(mode==='ally'&&st.phase!=='play'&&st.phase!=='between')render()})}
 function renderAlly(){
+  if(!allyLoaded){$('ctl').innerHTML='<div class="card"><h2>Ally Pally bonus</h2><p class="muted">Loading today\'s bonus…</p></div>';return}
+  if(SERVER&&!boards.vm)loadVm();
   const back=stMain.main?'':'<button class="big" id="tomain" style="margin-top:10px;background:#202a25;color:var(--ink)">Play the daily five</button>';
-  if(!BON){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">One real checkout from last night's World Championship matches, every day from 11 December to 3 January. No bonus today.</p>${vmTable()}${back}</div>`;return}
+  if(!BON){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">One real checkout from last night's World Championship matches, every day from 11 December to 3 January. No bonus today.</p>${vmBoardHtml()}${vmTable()}${back}</div>`;return}
+  const route=st.route||BON.route||'';
   const tag=BON.sample?'<small style="color:var(--mute);display:block;margin:-6px 0 12px">Sample entry for testing.</small>':'';
-  if(st.phase==='ready'){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">${esc(BON.who)} hit a big finish ${esc(BON.match)} last night. Throw the exact same darts in the same order for <b>10 points</b>, plus <b>1 for every second left</b> of your 20. Right darts in a different order gets 5. The number appears when you press the button.</p>${tag}<button class="big red" id="go">Game on</button><div style="height:12px"></div>${vmTable()}${back}</div>`;return}
+  if(st.phase==='ready'){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">${esc(BON.who)} hit a big finish ${esc(BON.match)} last night. Throw the exact same darts in the same order for <b>10 points</b>, plus <b>1 for every second left</b> of your 20. Right darts in a different order gets 5. The number appears when you press the button.</p>${tag}${SERVER&&!me?joinForm('to play for the World Championship leaderboard.'):'<button class="big red" id="go">Game on</button>'}<div style="height:12px"></div>${vmBoardHtml()}${vmTable()}${back}</div>`;return}
   $('ctl').innerHTML=`<div class="card"><h2>${st.res[5]==='p'?'Spot on':st.res[5]==='g'?'Wrong order':'Bonus done'} <span style="float:right">+${st.pts[5]||0}</span></h2>
-   <p style="margin:0 0 4px;color:#d6cfbf">${esc(BON.who)} took out ${BON.score} with:</p><div class="route">${BON.route.split(' ').map(t=>`<span>${esc(t)}</span>`).join('')}</div>
-   ${vmTable()}<button class="big red" id="share">Copy result</button><div id="shareout"></div>${back}</div>`;
+   <p style="margin:0 0 4px;color:#d6cfbf">${esc(BON.who)} took out ${BON.score} with:</p><div class="route">${route.split(' ').map(t=>`<span>${esc(t)}</span>`).join('')}</div>
+   ${vmBoardHtml()}${vmTable()}<button class="big red" id="share">Copy result</button><div id="shareout"></div>${back}</div>`;
 }
 function renderDone(){
   const days=Object.values(store.days).filter(d=>d.state?.main);
@@ -368,11 +397,54 @@ function renderDone(){
    <div class="grid" aria-label="Today's results">${st.res.slice(0,5).map(c=>ICON[c]).join('')}</div>
    <div class="res">${T.map((s,i)=>`<div><span>${s} · ${(suggest(s)||[]).map(lab).join(' ')||'No checkout'}</span><b>${st.pts[i]} pts</b></div>`).join('')}</div>
    <div class="stats"><div><b>${days.length}</b><small>Played</small></div><div><b>${streak()}</b><small>Streak</small></div><div><b>${best}</b><small>Best score</small></div><div><b>${avg}</b><small>Average</small></div></div>
+   <div id="lb"></div>
    ${BON?`<button class="big" id="toally" style="margin-bottom:10px">Play today's Ally Pally bonus</button>`:''}
    <button class="big" id="toprac" style="margin-bottom:10px;background:#202a25;color:var(--ink)">Keep practising</button>
    <button class="big red" id="share">Copy result</button><div id="shareout"></div>
    <p style="margin:12px 0 0;color:var(--mute)">Next puzzle in <b id="cd"></b></p></div>`;
   const tick=()=>{const l=mid-Date.now();const e=$('cd');if(e)e.textContent=l>0?`${Math.floor(l/36e5)}h ${Math.floor(l%36e5/6e4)}m`:'now'};tick();setInterval(tick,30000);
+  lbMain();
+}
+function lbHtml(){
+  const b=boards[lbTab];
+  const tabs=`<div class="lbtabs" role="tablist"><button id="lbt-day" role="tab" aria-selected="${lbTab==='day'}">Today</button><button id="lbt-week" role="tab" aria-selected="${lbTab==='week'}">This week</button></div>`;
+  if(!b)return tabs+'<p class="muted">Loading…</p>';
+  const head=lbTab==='day'?(b.me?`<p class="lbme">You beat <b>${b.me.beat}%</b> of today's players · <b>#${b.me.rank}</b> of ${b.total}</p>`:''):(b.me?`<p class="lbme"><b>#${b.me.rank}</b> of ${b.total} this week · <b>${b.me.points}</b> pts from ${b.me.played} day${b.me.played===1?'':'s'}</p>`:'');
+  return tabs+head+`<div class="lb">${rowsHtml(b)}</div>`;
+}
+function showLb(){const el=$('lb');if(el)el.innerHTML=`<div class="vm">${lbHtml()}</div>`}
+async function lbMain(){
+  const el=$('lb');if(!el||!SERVER)return;
+  if(!me){el.innerHTML=joinForm('to see where you rank today.');return}
+  try{
+    if(!stMain.sub){el.innerHTML='<p class="muted">Adding your score…</p>';
+      const rounds=[0,1,2,3,4].map(i=>({darts:stMain.thrown[i]||[],tries:(stMain.triesA||[])[i]||0,res:stMain.res[i]||'r'}));
+      const r=await rpc('submit_daily',{p_id:me.id,p_token:me.token,p_day:DAY,p_rounds:rounds,p_ms:Math.round(stMain.ms)});
+      if(r.error){el.innerHTML=`<p class="muted">${esc(r.error==='unknown player'?'Your nickname was not recognised. Clear it under How to play.':'Leaderboard: '+r.error)}</p>`;return}
+      stMain.sub=true;persist();boards.day=r.board;}
+    else if(!boards.day)boards.day=await rpc('board_day',{p_day:DAY,p_id:me.id});
+    showLb();
+    if(!boards.week){boards.week=await rpc('board_week',{p_day:DAY,p_id:me.id});if(lbTab==='week')showLb()}
+  }catch(e){el.innerHTML='<p class="muted">The leaderboard is not reachable right now. Your score is saved here and will be added later.</p>'}
+}
+async function join(){
+  const inp=$('nick'),err=$('joinerr');if(!inp)return;const nick=inp.value.trim();
+  if(nick.length<3){err.textContent='At least 3 characters.';return}
+  $('join').disabled=true;
+  try{const r=await rpc('register',{p_nick:nick});if(r.error){err.textContent=r.error;$('join').disabled=false;return}
+    me=r;try{localStorage.setItem('cotd-me',JSON.stringify(me))}catch(e){}boards={};render();}
+  catch(e){err.textContent='Could not reach the server. Try again.';$('join').disabled=false}
+}
+function allyServer(c,left){
+  pend=true;lock=true;stopClock();const darts=st.darts.map(lab);
+  setMsg(c==='p'?'Checking your route…':'');
+  rpc('submit_ally',{p_id:me.id,p_token:me.token,p_day:ymd,p_darts:darts,p_left:left,p_ms:Math.round(st.ms),p_res:c}).then(r=>{
+    pend=false;lock=false;if(r.error){st.darts=[];finishRound('r',[[r.error,0]]);return}
+    st.route=r.route;BON.route=r.route;boards.vm=r.board;
+    const k=r.kind,code=c!=='p'?c:k==='exact'?'p':k==='order'?'g':'y';
+    const brk=k==='exact'?[[`${BON.who}'s exact route`,10],[`Speed, ${left}s left`,left]]:k==='order'?[['Right darts, different order',5],[`Speed, ${left}s left`,left]]:c==='p'?[['Checked out, but a different route',0]]:[];
+    finishRound(code,brk);
+  }).catch(()=>{pend=false;lock=false;setMsg('Could not reach the server. Try again.','bad')});
 }
 // ---------- game logic ----------
 function persist(){store.days[DAY]={state:stMain,ally:stAlly};save()}
@@ -380,7 +452,7 @@ function startClock(){if(!running){running=true;t0=performance.now()}}
 function resume(){if(st.phase==='play'){st.darts=[];if(Date.now()>=st.deadline){timeout();return}startClock()}}
 function switchMode(m){if(st.phase==='play'||m===mode)return;mode=m;st=stOf(m);const h=m==='ally'?'#ally':m==='prac'?'#practice':'';try{history.replaceState(null,'',h||location.pathname+location.search)}catch(e){location.hash=h}resume();render()}
 function startRound(){st.darts=[];st.tries=0;st.brk=[];st.phase='play';st.deadline=Date.now()+LIMIT;startClock();persist();render();setMsg('Your throw.');if(matchMedia('(max-width:820px)').matches)document.querySelector('.score').scrollIntoView({block:'start',behavior:'smooth'})}
-function timeout(){if(st.phase!=='play')return;lock=false;st.darts=[];finishRound('t',[])}
+function timeout(){if(st.phase!=='play'||pend)return;lock=false;if(SERVER&&st.round===5){st.darts=[];allyServer('t',0);return}st.darts=[];finishRound('t',[])}
 function stopClock(){if(running){st.ms+=performance.now()-t0;running=false}}
 setInterval(()=>{
   if(st.phase!=='done')$('clock').textContent=fmt(st.ms+(running?performance.now()-t0:0));
@@ -402,6 +474,7 @@ function finishRound(c,brk){
   const miss=st.tries*-2;if(st.tries&&st.round<5)brk.push([`${st.tries} miss${st.tries>1?'es':''}`,miss]);
   st.pts[st.round]=c==='r'||c==='t'?0:Math.max(0,sum(brk.map(x=>x[1])));
   if(st.round===5)st.bon={date:ymd,who:BON.who,score:BON.score};
+  st.triesA=st.triesA||[];st.triesA[st.round]=st.tries;
   if(st.round===6){const p=c==='r'||c==='t'?0:Math.max(0,sum(brk.map(x=>x[1])));st.sess.n++;st.sess.pts+=p;if(c==='p')st.sess.pro++;store.prac={best:Math.max(store.prac?.best||0,st.sess.pts)};save()}
   st.res[st.round]=c;st.brk=brk;st.thrown[st.round]=st.darts.map(lab);st.phase='between';persist();render();
 }
@@ -412,6 +485,7 @@ function throwDart(d){
   render();
   if(rem===0&&isDbl(d)&&st.round===5){
     const left=Math.max(0,Math.ceil((st.deadline-Date.now())/1000));
+    if(SERVER){allyServer('p',left);return}
     const rt=BON.route.split(' ').map(parse),exact=st.darts.map(lab).join(' ')===rt.map(lab).join(' '),same=key(st.darts)===key(rt);
     const brk=exact?[[`${BON.who}'s exact route`,10],[`Speed, ${left}s left`,left]]:same?[['Right darts, different order',5],[`Speed, ${left}s left`,left]]:[['Checked out, but a different route',0]];
     setMsg(exact?`Exactly like ${BON.who}!`:same?'Right darts, wrong order.':'Checked out, different route.',exact?'good':'');
@@ -432,7 +506,7 @@ function noCheckout(){
   if(minDarts(tgt())===0){st.darts=[];finishRound(st.tries?'y':'p',[['Spotted the bogey',20]]);return}
   st.darts=[];startClock();fail(`${tgt()} can be checked out.`);
 }
-function reveal(){if(st.phase!=='play')return;st.darts=[];finishRound('r',[])}
+function reveal(){if(st.phase!=='play'||pend)return;st.darts=[];if(SERVER&&st.round===5){allyServer('r',0);return}finishRound('r',[])}
 function next(){
   if(st.round===6){st.target=randTarget();startRound();return}
   if(st.round>=4){st.phase='done';if(st.round<5)st.main=true;persist();render();return}
@@ -473,6 +547,8 @@ $('ctl').addEventListener('click',e=>{
   if(b.id==='nock')return noCheckout();
   if(b.id==='reveal')return reveal();
   if(b.id==='next')return next();
+  if(b.id==='join')return join();
+  if(b.id==='lbt-day'||b.id==='lbt-week'){lbTab=b.id.slice(4);showLb();return}
   if(b.id==='go'){if(st.round===6)st.target=randTarget();return startRound()}
   if(b.id==='toprac')return switchMode('prac');
   if(b.id==='toally')return switchMode('ally');
@@ -485,6 +561,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='s'||e.key==='S')st.mult=1;else if(e.key==='d'||e.key==='D')st.mult=2;else if(e.key==='t'||e.key==='T')st.mult=3;else if(e.key==='Backspace'){st.darts.pop()}else return;
   render();
 });
+if(SERVER)rpc('get_ally',{p_day:ymd}).then(r=>{BON=r&&r.score?r:null;allyLoaded=true;if(mode==='ally'||st.phase==='done')render()}).catch(()=>{allyLoaded=true;if(mode==='ally')render()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='nick')join()});
 const start=()=>{drawBoard();resume();render();if(st.phase==='done')$('clock').textContent=fmt(st.ms)};
 start();
 }

@@ -47,6 +47,14 @@ h1 span{color:var(--red)}
 .help:hover{border-color:#56635c}
 #how{scroll-margin-top:16px}
 .ad[hidden]{display:none}
+dialog#codedlg{max-width:min(440px,calc(100vw - 24px));width:100%;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #000c}
+dialog#codedlg::backdrop{background:#000b}
+.code{font:900 44px/1 'Big Shoulders Display',sans-serif;letter-spacing:.06em;text-align:center;padding:14px;border-radius:12px;background:#0a0d0c;border:1px dashed #56635c}
+.iab{display:flex;gap:10px;align-items:center;margin:0 0 8px;padding:10px 12px;border-radius:12px;background:#2a2410;border:1px solid #6b5a1f;font-size:14px}
+.iab[hidden],body.playing .iab{display:none}
+.iab p{margin:0;flex:1}
+.iab button{flex:none;min-height:40px;padding:0 12px;border-radius:9px;border:1px solid #6b5a1f;background:none;font-weight:700}
+#codebox{margin-top:4px}
 dialog#intro{max-width:min(520px,calc(100vw - 24px));width:100%;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #000c}
 dialog#intro::backdrop{background:#000b}
 .intro{padding:20px 20px 16px;display:grid;gap:12px}
@@ -206,7 +214,18 @@ main.inp-pad .pad .acts button.po{font-size:18px}
     <button class="linkbtn" value="rules" type="submit">Full rules and scoring</button>
   </form>
 </dialog>
+<dialog id="codedlg" aria-labelledby="codeh">
+  <form method="dialog" class="intro">
+    <h2 id="codeh">Your device code</h2>
+    <p style="margin:0;color:#d6cfbf">Use it to keep your nickname and leaderboard points on another phone or browser. Open the game there, tap Join, choose <b>Already playing on another phone? Use your code</b> and type it in.</p>
+    <div id="codeout" class="code">…</div>
+    <button class="big" id="codecopy" type="button">Copy code</button>
+    <p style="margin:0;color:var(--mute);font-size:14px">Keep it to yourself. Anyone with the code can play as you.</p>
+    <button class="big red" value="ok">Done</button>
+  </form>
+</dialog>
 <div class="wrap">
+<div id="iab" class="iab" hidden><p>You're playing inside the <b id="iabapp">app</b> browser. Your nickname and streak are saved there only. To keep them, open <b>checkoutoftheday.eu</b> in Safari or Chrome, or get your device code after you join.</p><button id="iabok" type="button">Got it</button></div>
 <header>
   <h1>Checkout <span>of the Day</span></h1>
   <nav class="tabs" aria-label="Game"><button id="tab-main" aria-selected="true">Daily five</button><button id="tab-ally" aria-selected="false">Ally Pally</button><button id="tab-prac" aria-selected="false">Practice</button></nav>
@@ -432,9 +451,10 @@ function vmTable(){
    <div class="res">${rows.slice().reverse().map(r=>`<div><span>${r.date.slice(8)}.${r.date.slice(5,7)} · ${esc(r.who)} · ${r.score}</span><b>${ICON[r.res]} ${r.pts}</b></div>`).join('')}</div>
    <small>Miss a day and it scores 0. The bonus only counts on the day.</small></div>`;
 }
-function joinForm(why){return`<div class="join"><label for="nick"><b>Pick a nickname</b> ${why}</label><div class="joinrow"><input id="nick" maxlength="16" autocomplete="nickname" placeholder="e.g. Double Top Dave"><button id="join" class="big red" type="button">Join</button></div><small id="joinerr" class="err"></small><small>Shown publicly on the leaderboards. No email or password needed.</small></div>`}
+function joinForm(why){return`<div class="join"><label for="nick"><b>Pick a nickname</b> ${why}</label><div class="joinrow"><input id="nick" maxlength="16" autocomplete="nickname" placeholder="e.g. Double Top Dave"><button id="join" class="big red" type="button">Join</button></div><small id="joinerr" class="err"></small><small>Shown publicly on the leaderboards. No email or password needed.</small><button class="linkbtn" id="havecode" type="button">Already playing on another phone? Use your code</button><div id="codebox" hidden><div class="joinrow"><input id="codein" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX" aria-label="Device code"><button id="claim" class="big" type="button">Restore</button></div></div></div>`}
+const codeLink=()=>me?'<button class="linkbtn" id="mycode" type="button">Playing on another phone or browser? Get your code</button>':'';
 function rowsHtml(b,extra){const top=b.top||[];let h=top.map(r=>`<div class="lbrow${r.me?' me':''}"><span>#${r.rank}</span><span>${esc(r.nick)}</span><b>${r.points}${extra?extra(r):''}</b></div>`).join('');if(b.me&&!top.some(r=>r.me))h+=`<div class="lbrow gap"><span>…</span></div><div class="lbrow me"><span>#${b.me.rank}</span><span>${esc(me?.nick||'You')}</span><b>${b.me.points}</b></div>`;return h||'<p class="muted">No scores yet. Be the first.</p>'}
-function vmBoardHtml(){const b=boards.vm;if(!SERVER)return'';if(!b)return'<div class="vm"><b>World Championship leaderboard</b><p class="muted">Loading…</p></div>';if(b.err)return'<div class="vm"><b>World Championship leaderboard</b><p class="muted">Not reachable right now.</p></div>';return`<div class="vm"><div class="vmhead"><b>World Championship leaderboard</b><span>${b.total} player${b.total===1?'':'s'}</span></div>${b.me?`<p class="lbme">You're <b>#${b.me.rank}</b> with <b>${b.me.points}</b> pts from ${b.me.played} day${b.me.played===1?'':'s'}</p>`:''}<div class="lb">${rowsHtml(b)}</div></div>`}
+function vmBoardHtml(){const b=boards.vm;if(!SERVER)return'';if(!b)return'<div class="vm"><b>World Championship leaderboard</b><p class="muted">Loading…</p></div>';if(b.err)return'<div class="vm"><b>World Championship leaderboard</b><p class="muted">Not reachable right now.</p></div>';return`<div class="vm"><div class="vmhead"><b>World Championship leaderboard</b><span>${b.total} player${b.total===1?'':'s'}</span></div>${b.me?`<p class="lbme">You're <b>#${b.me.rank}</b> with <b>${b.me.points}</b> pts from ${b.me.played} day${b.me.played===1?'':'s'}</p>`:''}<div class="lb">${rowsHtml(b)}</div>${codeLink()}</div>`}
 function loadVm(){if(!SERVER)return;rpc('board_vm',{p_id:me?.id||null}).then(b=>{boards.vm=b;if(mode==='ally'&&st.phase!=='play'&&st.phase!=='between')render()}).catch(()=>{boards.vm={err:1};if(mode==='ally'&&st.phase!=='play'&&st.phase!=='between')render()})}
 function renderAlly(){
   if(!allyLoaded){$('ctl').innerHTML='<div class="card"><h2>Ally Pally bonus</h2><p class="muted">Loading today\'s bonus…</p></div>';return}
@@ -472,7 +492,7 @@ function lbHtml(){
   const head=lbTab==='day'?(b.me?`<p class="lbme">You beat <b>${b.me.beat}%</b> of today's players · <b>#${b.me.rank}</b> of ${b.total}</p>`:''):(b.me?`<p class="lbme"><b>#${b.me.rank}</b> of ${b.total} this week · <b>${b.me.points}</b> pts from ${b.me.played} day${b.me.played===1?'':'s'}</p>`:'');
   return tabs+head+`<div class="lb">${rowsHtml(b)}</div>`;
 }
-function showLb(){const el=$('lb');if(el)el.innerHTML=`<div class="vm">${lbHtml()}</div>`}
+function showLb(){const el=$('lb');if(el)el.innerHTML=`<div class="vm">${lbHtml()}${codeLink()}</div>`}
 async function lbMain(){
   const el=$('lb');if(!el||!SERVER)return;
   if(!me){el.innerHTML=joinForm('to see where you rank today.');return}
@@ -486,6 +506,18 @@ async function lbMain(){
     showLb();
     if(!boards.week){boards.week=await rpc('board_week',{p_day:DAY,p_id:me.id});if(lbTab==='week')showLb()}
   }catch(e){el.innerHTML='<p class="muted">The leaderboard is not reachable right now. Your score is saved here and will be added later.</p>'}
+}
+async function claim(){
+  const inp=$('codein'),err=$('joinerr');if(!inp)return;
+  $('claim').disabled=true;
+  try{const r=await rpc('claim_code',{p_code:inp.value});if(r.error){err.textContent=r.error;$('claim').disabled=false;return}
+    me=r;try{localStorage.setItem('cotd-me',JSON.stringify(me))}catch(e){}boards={};render();}
+  catch(e){err.textContent='Could not reach the server. Try again.';$('claim').disabled=false}
+}
+async function showCode(){
+  const d=$('codedlg'),out=$('codeout');out.textContent='…';try{d.showModal()}catch(e){}
+  try{const r=await rpc('my_code',{p_id:me.id,p_token:me.token});out.textContent=r.code?r.code.slice(0,4)+'-'+r.code.slice(4):'Not available'}
+  catch(e){out.textContent='Not reachable right now'}
 }
 async function join(){
   const inp=$('nick'),err=$('joinerr');if(!inp)return;const nick=inp.value.trim();
@@ -615,6 +647,9 @@ $('ctl').addEventListener('click',e=>{
   if(b.id==='reveal')return reveal();
   if(b.id==='next')return next();
   if(b.id==='join')return join();
+  if(b.id==='havecode'){const c=$('codebox');c.hidden=!c.hidden;if(!c.hidden)$('codein').focus();return}
+  if(b.id==='claim')return claim();
+  if(b.id==='mycode')return showCode();
   if(b.id==='lbt-day'||b.id==='lbt-week'){lbTab=b.id.slice(4);showLb();return}
   if(b.id==='go'){if(st.round===6)st.target=randTarget();return startRound()}
   if(b.id==='toprac')return switchMode('prac');
@@ -629,7 +664,14 @@ document.addEventListener('keydown',e=>{
   render();
 });
 if(SERVER)rpc('get_ally',{p_day:ymd}).then(r=>{BON=r&&r.score&&ymd>=ALLY_START?r:null;allyLoaded=true;if(mode==='ally'||st.phase==='done')render()}).catch(()=>{allyLoaded=true;if(mode==='ally')render()});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='nick')join()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='nick')join();if(e.key==='Enter'&&e.target&&e.target.id==='codein')claim()});
+$('codecopy').addEventListener('click',()=>{const t=$('codeout').textContent;navigator.clipboard?.writeText(t).then(()=>{$('codecopy').textContent='Copied!'},()=>{})});
+$('codedlg').addEventListener('click',e=>{if(e.target===$('codedlg'))$('codedlg').close()});
+{const ua=navigator.userAgent,m=ua.match(/FBAN|FBAV|FB_IAB|Instagram|Twitter|LinkedInApp|Snapchat|TikTok|musical_ly|Line\//i);
+ let off=null;try{off=localStorage.getItem('cotd-iab')}catch(e){}
+ if(m&&!off){const n=/insta/i.test(m[0])?'Instagram':/twit/i.test(m[0])?'X':/FB/i.test(m[0])?'Facebook':/link/i.test(m[0])?'LinkedIn':/snap/i.test(m[0])?'Snapchat':/tik|musical/i.test(m[0])?'TikTok':'this';
+  $('iabapp').textContent=n;$('iab').hidden=false;
+  $('iabok').addEventListener('click',()=>{$('iab').hidden=true;try{localStorage.setItem('cotd-iab','1')}catch(e){}});}}
 const start=()=>{drawBoard();resume();render();if(st.phase==='done')$('clock').textContent=fmt(st.ms)};
 start();
 }

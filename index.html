@@ -43,6 +43,11 @@ h1 span{color:var(--red)}
 .tabs button{min-height:40px;padding:0 14px;border:0;border-radius:9px;background:none;font-weight:700;color:var(--mute)}
 .tabs button[aria-selected=true]{background:var(--sisal);color:#111}
 .tabs button:disabled{opacity:.45;cursor:not-allowed}
+.help{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#0a0d0c;font-weight:700;color:var(--ink)}
+.help:hover{border-color:#56635c}
+#how{scroll-margin-top:16px}
+.ad[hidden]{display:none}
+@media(max-width:600px){header h1{order:1}.help{order:2;margin-left:auto;padding:0;width:44px;justify-content:center}.help .ht{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.help svg{width:22px;height:22px}.tabs{order:3}.meta{order:4}}
 .meta{display:flex;gap:18px;align-items:baseline;color:var(--mute);font-weight:600}
 .meta b{font:800 26px/1 "Big Shoulders Display",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start;padding-top:20px}
@@ -132,6 +137,7 @@ footer a{color:var(--sisal)}
 <header>
   <h1>Checkout <span>of the Day</span></h1>
   <nav class="tabs" aria-label="Game"><button id="tab-main" aria-selected="true">Daily five</button><button id="tab-ally" aria-selected="false">Ally Pally</button><button id="tab-prac" aria-selected="false">Practice</button></nav>
+  <button id="help" class="help" type="button" aria-label="How to play"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg><span class="ht">How to play</span></button>
   <div class="meta"><span>Puzzle <b id="pno">#1</b></span><span><span id="scorelbl">Points</span> <b id="score">0</b></span><span>Time <b id="clock">0:00</b></span></div>
 </header>
 <main>
@@ -149,7 +155,7 @@ footer a{color:var(--sisal)}
   </div>
 </main>
 <div class="below">
-  <details open>
+  <details open id="how">
     <summary>How to play</summary>
     <ul>
       <li>Five checkouts a day, getting harder. Everyone gets the same five.</li>
@@ -431,6 +437,7 @@ function next(){
   st.round++;startRound();
 }
 // ---------- events ----------
+$('help').addEventListener('click',()=>{const d=$('how');d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
 $('tab-main').addEventListener('click',()=>switchMode('main'));
 $('tab-ally').addEventListener('click',()=>switchMode('ally'));
 $('tab-prac').addEventListener('click',()=>switchMode('prac'));

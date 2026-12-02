@@ -244,7 +244,8 @@ function targets(day){
 }
 const T=targets(DAY);
 const ymd=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-let BON=SERVER?null:(ALLY[ymd]||null),allyLoaded=!SERVER;
+const ALLY_START='2026-12-12';
+let BON=SERVER?null:(ymd>=ALLY_START&&ALLY[ymd]||null),allyLoaded=!SERVER;
 let me=null;try{me=JSON.parse(localStorage.getItem('cotd-me'))}catch(e){}
 let pend=false,lbTab='day',boards={};
 async function rpc(fn,args){const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw new Error(fn+' '+r.status);return r.json()}
@@ -381,7 +382,8 @@ function renderAlly(){
   if(!allyLoaded){$('ctl').innerHTML='<div class="card"><h2>Ally Pally bonus</h2><p class="muted">Loading today\'s bonus…</p></div>';return}
   if(SERVER&&!boards.vm)loadVm();
   const back=stMain.main?'':'<button class="big" id="tomain" style="margin-top:10px;background:#202a25;color:var(--ink)">Play the daily five</button>';
-  if(!BON){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">One real checkout from last night's World Championship matches, every day from 11 December to 3 January. No bonus today.</p>${vmBoardHtml()}${vmTable()}${back}</div>`;return}
+  if(!BON&&ymd<ALLY_START){$('ctl').innerHTML=`<div class="card"><h2>Coming 12 December</h2><p style="margin:0 0 14px;color:#d6cfbf">The Ally Pally bonus starts the morning after the first night of the World Championship. Every day you get one real checkout from the night before. Hit it the same way the player did, dart for dart, and your points build up on the World Championship leaderboard until the final.</p>${back||'<button class="big" id="toprac" style="background:#202a25;color:var(--ink)">Practise checkouts meanwhile</button>'}</div>`;return}
+  if(!BON){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">One real checkout from last night's World Championship matches, every morning from 12 December to 4 January. No bonus today.</p>${vmBoardHtml()}${vmTable()}${back}</div>`;return}
   const route=st.route||BON.route||'';
   const tag=BON.sample?'<small style="color:var(--mute);display:block;margin:-6px 0 12px">Sample entry for testing.</small>':'';
   if(st.phase==='ready'){$('ctl').innerHTML=`<div class="card"><h2>Ally Pally bonus</h2><p style="margin:0 0 14px;color:#d6cfbf">${esc(BON.who)} hit a big finish ${esc(BON.match)} last night. Throw the exact same darts in the same order for <b>10 points</b>, plus <b>1 for every second left</b> of your 20. Right darts in a different order gets 5. The number appears when you press the button.</p>${tag}${SERVER&&!me?joinForm('to play for the World Championship leaderboard.'):'<button class="big red" id="go">Game on</button>'}<div style="height:12px"></div>${vmBoardHtml()}${vmTable()}${back}</div>`;return}
@@ -561,7 +563,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='s'||e.key==='S')st.mult=1;else if(e.key==='d'||e.key==='D')st.mult=2;else if(e.key==='t'||e.key==='T')st.mult=3;else if(e.key==='Backspace'){st.darts.pop()}else return;
   render();
 });
-if(SERVER)rpc('get_ally',{p_day:ymd}).then(r=>{BON=r&&r.score?r:null;allyLoaded=true;if(mode==='ally'||st.phase==='done')render()}).catch(()=>{allyLoaded=true;if(mode==='ally')render()});
+if(SERVER)rpc('get_ally',{p_day:ymd}).then(r=>{BON=r&&r.score&&ymd>=ALLY_START?r:null;allyLoaded=true;if(mode==='ally'||st.phase==='done')render()}).catch(()=>{allyLoaded=true;if(mode==='ally')render()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='nick')join()});
 const start=()=>{drawBoard();resume();render();if(st.phase==='done')$('clock').textContent=fmt(st.ms)};
 start();

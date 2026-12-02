@@ -156,6 +156,38 @@ footer a{color:var(--sisal)}
 .tabs button[aria-selected=true]{background:var(--sisal);color:#111}
 .tabs button:disabled{opacity:.45;cursor:not-allowed}
 .meta{gap:12px}.stats b{font-size:24px}}
+
+/* ---- phone: whole game in one screen ---- */
+@media(max-width:820px){
+.wrap{padding:8px 12px 24px}
+header{padding-bottom:8px;gap:8px}
+header h1{font-size:26px}
+.tabs button{min-height:38px;padding:0 10px;font-size:15px}
+.meta{display:none}
+body.playing .tabs{display:none}
+main{display:flex;flex-direction:column;gap:8px;padding-top:8px}
+.score{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:center;padding:8px 12px 8px}
+.score .pips,.score .shot,.score .srow,.score #msg{grid-column:1/-1}
+.shot{margin:2px 0 4px}
+#rem{font-size:58px;line-height:.95}
+.score .slots{margin-top:0}
+.slot{font-size:19px;padding:5px 0}
+#msg{min-height:18px;margin-top:4px;font-size:14px}
+main.playing .boardbox{flex:1 1 0;min-height:0;aspect-ratio:auto;max-width:none;width:100%}
+main.playing #board{filter:none}
+main:not(.playing) .boardbox{display:none}
+.score,#ctl,#ctl>.card,#ctl>.pad{width:100%;align-self:stretch}
+main.inp-pad .pad{grid-template-columns:repeat(5,minmax(0,1fr))}
+.pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px}
+.pad>.acts{display:contents}
+.pad>.mult,.pad>.nums{grid-column:1/-1;margin:0}
+.pad .acts button{min-height:44px;font-size:14px;padding:0 4px}
+main.inp-pad .pad .acts button.po{font-size:18px}
+.nums button{min-height:40px}
+.card{padding:14px}
+.card h2{font-size:26px}
+.route{margin:6px 0 10px}
+}
 </style>
 </head>
 <body>
@@ -285,6 +317,9 @@ let mode=modeOf(location.hash);
 let st=stOf(mode);
 function randTarget(){if(Math.random()<.12)return BOGEY[Math.floor(Math.random()*BOGEY.length)];let v;do v=2+Math.floor(Math.random()*169);while(!minDarts(v)||(v<41&&Math.random()<.7));return v}
 let lock=false;
+const PHONE=matchMedia('(max-width:820px)');
+function fitMain(){const m=document.querySelector('main');if(!m)return;if(PHONE.matches&&st&&st.phase==='play'){const top=m.getBoundingClientRect().top+scrollY;m.style.height=Math.max(420,(window.visualViewport?visualViewport.height:innerHeight)-top-8)+'px'}else m.style.height=''}
+addEventListener('resize',()=>fitMain());
 let inp='board';try{inp=localStorage.getItem('cotd-inp')||'board'}catch(e){}
 const MAIN=document.querySelector('main');
 const applyInp=()=>{MAIN.classList.toggle('inp-pad',inp==='pad');MAIN.classList.toggle('inp-board',inp==='board')};
@@ -335,7 +370,7 @@ function setMsg(t,c=''){const m=$('msg');m.textContent=t;m.className=c}
 function render(){
   $('pno').textContent=DAY>=1?'#'+DAY:'Preview';
   const A=mode==='ally',P=mode==='prac';
-  MAIN.classList.toggle('playing',st.phase==='play');applyInp();
+  MAIN.classList.toggle('playing',st.phase==='play');document.body.classList.toggle('playing',st.phase==='play');applyInp();fitMain();
   ['main','ally','prac'].forEach(m=>{const t=$('tab-'+m);t.setAttribute('aria-selected',m===mode);t.disabled=st.phase==='play'});
   $('pips').style.display=mode==='main'?'':'none';
   $('pips').innerHTML=T.map((_,i)=>`<div class="pip ${st.res[i]||(i===st.round&&st.phase!=='done'?'now':'')}"></div>`).join('');
@@ -361,7 +396,7 @@ function renderPad(){
    <div class="mult po" role="group" aria-label="Multiplier">${['Single','Double','Treble'].map((t,i)=>`<button id="m${i+1}" class="${'sdt'[i]}" aria-pressed="${st.mult===i+1}">${t}</button>`).join('')}</div>
    <div class="nums po">${Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('')}</div>
    <div class="acts"><button class="po" data-n="25" ${st.mult===3?'disabled':''}>${st.mult===2?'Bull':'25'}</button><button id="undo">Undo</button><button id="nock" class="no">No checkout</button></div>
-   <div class="acts"><button id="reveal">Reveal (0 pts)</button><button id="inp" class="inp">${inp==='board'?'Use keypad':'Use board'}</button></div></div>`;
+   <div class="acts"><button id="reveal">Reveal</button><button id="inp" class="inp">${inp==='board'?'Keypad':'Board'}</button></div></div>`;
 }
 const ICON={p:'🎯',g:'🟩',y:'🟨',r:'🟥',t:'🟥'};
 function renderReady(){
@@ -476,7 +511,7 @@ function persist(){store.days[DAY]={state:stMain,ally:stAlly};save()}
 function startClock(){if(!running){running=true;t0=performance.now()}}
 function resume(){if(st.phase==='play'){st.darts=[];if(Date.now()>=st.deadline){timeout();return}startClock()}}
 function switchMode(m){if(st.phase==='play'||m===mode)return;mode=m;st=stOf(m);const h=m==='ally'?'#ally':m==='prac'?'#practice':'';try{history.replaceState(null,'',h||location.pathname+location.search)}catch(e){location.hash=h}resume();render()}
-function startRound(){st.darts=[];st.tries=0;st.brk=[];st.phase='play';st.deadline=Date.now()+LIMIT;startClock();persist();render();setMsg('Your throw.');if(matchMedia('(max-width:820px)').matches)document.querySelector('.score').scrollIntoView({block:'start',behavior:'smooth'})}
+function startRound(){st.darts=[];st.tries=0;st.brk=[];st.phase='play';st.deadline=Date.now()+LIMIT;startClock();persist();render();setMsg('Your throw.');if(PHONE.matches){scrollTo(0,0);fitMain()}}
 function timeout(){if(st.phase!=='play'||pend)return;lock=false;if(SERVER&&st.round===5){st.darts=[];allyServer('t',0);return}st.darts=[];finishRound('t',[])}
 function stopClock(){if(running){st.ms+=performance.now()-t0;running=false}}
 setInterval(()=>{

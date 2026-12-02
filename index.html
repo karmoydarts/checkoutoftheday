@@ -52,10 +52,12 @@ h1 span{color:var(--red)}
 .meta b{font:800 26px/1 "Big Shoulders Display",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start;padding-top:20px}
 .boardbox{position:relative;aspect-ratio:1;max-width:620px;width:100%;justify-self:center}
+#board .seg.hot{filter:brightness(1.6) saturate(1.2)}
+#tip{position:absolute;display:none;transform:translate(-50%,-100%);pointer-events:none;background:#f2ead8;color:#111;font:900 28px/1 'Big Shoulders Display',sans-serif;padding:6px 12px;border-radius:10px;box-shadow:0 6px 18px #0009;white-space:nowrap}
+main.playing #board{touch-action:none}
 #board{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 30px #0009)}
 #board .seg{cursor:pointer;transition:filter .12s}
 @media (hover:hover){#board .seg:hover{filter:brightness(1.35)}}
-#board .seg:active{filter:brightness(1.35)}
 .num{font:800 21px "Big Shoulders Display",sans-serif;fill:#ece4cf;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .side{display:flex;flex-direction:column;gap:14px}
 .score{background:#0a0d0c;border:1px solid var(--line);border-radius:14px;padding:14px 18px 16px;box-shadow:inset 0 0 40px #000}
@@ -141,7 +143,7 @@ footer a{color:var(--sisal)}
   <div class="meta"><span>Puzzle <b id="pno">#1</b></span><span><span id="scorelbl">Points</span> <b id="score">0</b></span><span>Time <b id="clock">0:00</b></span></div>
 </header>
 <main>
-  <div class="boardbox"><svg id="board" viewBox="-212 -212 424 424" role="img" aria-label="Dartboard. Tap a segment to throw."></svg></div>
+  <div class="boardbox"><svg id="board" viewBox="-212 -212 424 424" role="img" aria-label="Dartboard. Press a segment and release to throw."></svg><div id="tip" aria-hidden="true"></div></div>
   <div class="side">
     <section class="score" aria-live="polite">
       <div class="pips" id="pips"></div>
@@ -159,7 +161,7 @@ footer a{color:var(--sisal)}
     <summary>How to play</summary>
     <ul>
       <li>Five checkouts a day, getting harder. Everyone gets the same five.</li>
-      <li>Throw by tapping the board or the keypad. The last dart must be a double (the bull counts as one).</li>
+      <li>Throw by pressing the board (slide your finger to the right segment and let go) or by using the keypad. The last dart must be a double (the bull counts as one).</li>
       <li>You get <b>20 seconds</b> per checkout. The number stays hidden until you start, and the clock keeps running if you reload.</li>
       <li>Any checkout scores <b>10</b>. Fewest possible darts <b>+5</b>. The pro route <b>+5</b>. Order of the scoring darts doesn't matter.</li>
       <li>Bust or run out of darts and you go again on the same number, <b>−2</b> each time.</li>
@@ -177,7 +179,7 @@ footer a{color:var(--sisal)}
 <script>
 {
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
-const R={bi:9,bo:21,ti:92,to:112,di:150,do:172};
+const R={bi:11,bo:26,ti:88,to:118,di:150,do:183};
 const BOGEY=[159,162,163,165,166,168,169];
 const EPOCH=Date.UTC(2026,11,11); // puzzle #1 = 11 December 2026
 const KEY='cotd-v2';
@@ -255,7 +257,7 @@ function drawBoard(){
     h+=`<path class="seg" d="${arc(R.ti,R.to,a1,a2)}" fill="${rc}" data-m="3" data-n="${n}"/>`;
     h+=`<path class="seg" d="${arc(R.to,R.di,a1,a2)}" fill="${sc}" data-m="1" data-n="${n}"/>`;
     h+=`<path class="seg" d="${arc(R.di,R.do,a1,a2)}" fill="${rc}" data-m="2" data-n="${n}"/>`;
-    const[x,y]=pt(191,i*18);h+=`<text class="num" x="${x}" y="${y}">${n}</text>`;
+    const[x,y]=pt(197,i*18);h+=`<text class="num" x="${x}" y="${y}">${n}</text>`;
   });
   h+=`<circle class="seg" r="${R.bo}" fill="#178a47" data-m="1" data-n="25"/><circle class="seg" r="${R.bi}" fill="#c81e2c" data-m="2" data-n="25"/>`;
   h+=`<g fill="none" stroke="#b9b9b9" stroke-opacity=".55" stroke-width=".9" pointer-events="none">`;
@@ -442,7 +444,26 @@ $('tab-main').addEventListener('click',()=>switchMode('main'));
 $('tab-ally').addEventListener('click',()=>switchMode('ally'));
 $('tab-prac').addEventListener('click',()=>switchMode('prac'));
 addEventListener('hashchange',()=>switchMode(modeOf(location.hash)));
-$('board').addEventListener('click',e=>{const s=e.target.closest('.seg');if(s)throwDart({m:+s.dataset.m,n:+s.dataset.n})});
+let aim=null;
+const segAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('#board .seg'):null};
+function aimAt(e){
+  const s=segAt(e.clientX,e.clientY);
+  if(aim&&aim!==s)aim.classList.remove('hot');
+  aim=s;const tip=$('tip');
+  if(!s){tip.style.display='none';return}
+  s.classList.add('hot');
+  const box=$('board').parentNode.getBoundingClientRect();
+  tip.textContent=lab({m:+s.dataset.m,n:+s.dataset.n});
+  tip.style.display='block';tip.style.left=(e.clientX-box.left)+'px';tip.style.top=(e.clientY-box.top-(e.pointerType==='touch'?44:14))+'px';
+}
+function endAim(commit){
+  $('tip').style.display='none';
+  if(aim){aim.classList.remove('hot');const s=aim;aim=null;if(commit)throwDart({m:+s.dataset.m,n:+s.dataset.n})}
+}
+$('board').addEventListener('pointerdown',e=>{if(st.phase!=='play')return;e.preventDefault();try{$('board').setPointerCapture(e.pointerId)}catch(_){}aimAt(e)});
+$('board').addEventListener('pointermove',e=>{if(aim!==null||e.buttons||e.pointerType==='touch'){if(e.pointerType!=='mouse'||e.buttons)aimAt(e)}});
+$('board').addEventListener('pointerup',e=>{if(st.phase!=='play'){endAim(false);return}aimAt(e);endAim(true)});
+$('board').addEventListener('pointercancel',()=>endAim(false));
 $('ctl').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id.startsWith('m')&&b.id.length===2){st.mult=+b.id[1];renderPad();return}
